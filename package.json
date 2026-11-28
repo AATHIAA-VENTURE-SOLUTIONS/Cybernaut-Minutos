@@ -1,0 +1,42 @@
+{
+  "name": "cybernaut-minutos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cybernaut Minutos — Centralized Role-Based Project Management Suite",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev --workspace=@cybernaut/api\" \"npm run dev --workspace=@cybernaut/web\"",
+    "build": "npm run build --workspace=@cybernaut/shared && npm run build --workspace=@cybernaut/web && npm run build --workspace=@cybernaut/api",
+    "start": "node apps/api/dist/server.js",
+    "typecheck": "npm run typecheck --workspace=@cybernaut/shared && npm run typecheck --workspace=@cybernaut/api && npm run typecheck --workspace=@cybernaut/web",
+    "lint": "eslint packages apps tests",
+    "test": "vitest run",
+    "db:local": "node scripts/local-postgres.mjs",
+    "db:migrate": "prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate:dev": "prisma migrate dev --schema=prisma/schema.prisma",
+    "db:generate": "prisma generate --schema=prisma/schema.prisma",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --force --schema=prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.1",
+    "embedded-postgres": "^16.16.0-beta.19",
+    "eslint": "^9.39.1",
+    "playwright": "^1.57.0",
+    "prisma": "^6.19.3",
+    "supertest": "^7.1.4",
+    "@types/supertest": "^6.0.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^4.0.14"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  }
+}
