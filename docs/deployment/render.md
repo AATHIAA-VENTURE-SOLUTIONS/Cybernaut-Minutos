@@ -32,8 +32,13 @@ If creating services manually in Render instead of using the Blueprint:
     - `DATABASE_URL=<Render Internal Database URL>`
     - `APP_ORIGIN=https://<your-service>.onrender.com`
     - `CORS_ORIGINS=https://<your-service>.onrender.com`
-    - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `FILE_SIGNING_SECRET`, `MFA_ENCRYPTION_KEY` (each >= 32 random chars)
+    - Either `APP_SECRET` (one random string >= 32 chars, used to derive domain-separated keys) **or** all four individual secrets: `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `FILE_SIGNING_SECRET`, `MFA_ENCRYPTION_KEY` (each >= 32 random chars)
     - `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`
+
+## Troubleshooting: `Invalid environment variables` on Render
+If Render fails at startup with missing `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `FILE_SIGNING_SECRET`, or `MFA_ENCRYPTION_KEY`, the service was created as a manual **Web Service** instead of a **Blueprint** (`render.yaml`). Either:
+1. Deploy via **New + -> Blueprint** in Render so `render.yaml` auto-generates those secrets and creates the PostgreSQL database automatically, **or**
+2. Open your existing Render Web Service -> **Environment** tab and add `APP_SECRET` (any random 32+ character string, e.g. generated with `openssl rand -hex 32`) along with `DATABASE_URL`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`, then click **Save, rebuild, and deploy**.
 
 ## Notes for Production Persistence
 - On Render's **Free** tier, local filesystem storage (`./storage`) resets when the container restarts or redeploys. For persistent salary slips, employee documents, and task attachments in production, attach a Render Persistent Disk mounted at `./storage` (or configure an S3-compatible object store).

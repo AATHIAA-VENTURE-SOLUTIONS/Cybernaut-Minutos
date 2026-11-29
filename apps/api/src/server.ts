@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { ACCESS_COOKIE_NAME, resolveAuthFromToken } from './middleware/auth.js';
 import { attachSocketServer } from './services/notifications.js';
+import { ensureBootstrapped } from './bootstrap.js';
 import { prisma } from './utils/prisma.js';
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -69,8 +70,18 @@ io.on('connection', (socket) => {
 
 attachSocketServer(io);
 
-server.listen(env.PORT, '0.0.0.0', () => {
-  console.log(`[api] Cybernaut Minutos listening on port ${env.PORT} (http://localhost:${env.PORT})`);
+async function start() {
+  if (env.NODE_ENV !== 'test') {
+    await ensureBootstrapped();
+  }
+  server.listen(env.PORT, '0.0.0.0', () => {
+    console.log(`[api] Cybernaut Minutos listening on port ${env.PORT} (http://localhost:${env.PORT})`);
+  });
+}
+
+start().catch((err) => {
+  console.error('[api] Failed to start server:', err);
+  process.exit(1);
 });
 
 async function shutdown() {

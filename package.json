@@ -4,7 +4,7 @@
   "private": true,
   "description": "Cybernaut Minutos — Centralized Role-Based Project Management Suite",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.0.0 <25.0.0"
   },
   "workspaces": [
     "packages/*",

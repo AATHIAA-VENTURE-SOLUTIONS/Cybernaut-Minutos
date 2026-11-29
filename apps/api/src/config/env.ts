@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
@@ -13,6 +14,20 @@ for (const p of candidatePaths) {
     dotenv.config({ path: p });
     break;
   }
+}
+
+function deriveSubKey(masterSecret: string, domain: string): string {
+  return crypto.createHmac('sha256', masterSecret).update(`cybernaut-minutos:${domain}`).digest('hex');
+}
+
+// Allow a single APP_SECRET (>= 32 chars) to derive domain-separated secrets when configuring manually
+const rawEnvInput: Record<string, string | undefined> = { ...process.env };
+const masterSecret = rawEnvInput.APP_SECRET;
+if (masterSecret && masterSecret.length >= 32) {
+  rawEnvInput.JWT_ACCESS_SECRET ||= deriveSubKey(masterSecret, 'jwt-access');
+  rawEnvInput.JWT_REFRESH_SECRET ||= deriveSubKey(masterSecret, 'jwt-refresh');
+  rawEnvInput.FILE_SIGNING_SECRET ||= deriveSubKey(masterSecret, 'file-signing');
+  rawEnvInput.MFA_ENCRYPTION_KEY ||= deriveSubKey(masterSecret, 'mfa-encryption');
 }
 
 const envSchema = z.object({
@@ -41,10 +56,13 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema.safeParse(rawEnvInput);
 if (!parsed.success) {
   console.error('[config] Invalid environment configuration:', parsed.error.flatten().fieldErrors);
-  throw new Error('Invalid environment variables. Check .env against .env.example.');
+  console.error(
+    '[config] On Render: deploy via "New + -> Blueprint" (render.yaml), or add DATABASE_URL and JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, FILE_SIGNING_SECRET, MFA_ENCRYPTION_KEY (or APP_SECRET >= 32 chars) in Render Environment.',
+  );
+  throw new Error('Invalid environment variables. Check .env or Render Environment settings.');
 }
 
 const raw = parsed.data;

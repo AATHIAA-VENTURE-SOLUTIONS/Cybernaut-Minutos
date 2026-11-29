@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ALL_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
@@ -7,7 +9,7 @@ import {
 import { hashPassword } from './utils/crypto.js';
 import { prisma } from './utils/prisma.js';
 
-async function bootstrap() {
+export async function ensureBootstrapped(): Promise<void> {
   console.log('[bootstrap] Ensuring RBAC roles and permissions...');
 
   const permissionMap = new Map<string, string>();
@@ -153,11 +155,16 @@ async function bootstrap() {
   console.log('[bootstrap] Completed.');
 }
 
-bootstrap()
-  .catch((err) => {
-    console.error('[bootstrap] Failed:', err);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+const isEntrypoint =
+  Boolean(process.argv[1]) &&
+  path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]!);
+if (isEntrypoint) {
+  ensureBootstrapped()
+    .catch((err) => {
+      console.error('[bootstrap] Failed:', err);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}
