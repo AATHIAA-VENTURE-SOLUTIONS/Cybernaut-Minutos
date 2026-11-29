@@ -45,12 +45,12 @@ Seeded local development users (set `SEED_DEMO_PASSWORD` in your local `.env` be
 
 | Role | Name | Employee ID | Login Email | Password |
 | :--- | :--- | :--- | :--- | :--- |
-| Super Administrator | Aarav Mehta | `CYB-001` | `superadmin@cybernaut.local` | `$SEED_DEMO_PASSWORD` (from `.env`) |
-| Administrator | Priya Nair | `CYB-002` | `admin@cybernaut.local` | `$SEED_DEMO_PASSWORD` (from `.env`) |
-| Human Resources | Kavya Sharma | `CYB-003` | `hr@cybernaut.local` | `$SEED_DEMO_PASSWORD` (from `.env`) |
-| Manager | Rohan Kulkarni | `CYB-004` | `manager@cybernaut.local` | `$SEED_DEMO_PASSWORD` (from `.env`) |
-| Employee | Diya Krishnan | `CYB-005` | `employee@cybernaut.local` | `$SEED_DEMO_PASSWORD` (from `.env`) |
-| Intern | Vikram Patel | `INT-101` | `intern@cybernaut.local` | `$SEED_DEMO_PASSWORD` (from `.env`) |
+| Super Administrator | Aarav Mehta | `CYB-001` | `superadmin@cybernaut.local` | `Cybernaut@2026!` (from `.env`) |
+| Administrator | Priya Nair | `CYB-002` | `admin@cybernaut.local` | `Cybernaut@2026!` (from `.env`) |
+| Human Resources | Kavya Sharma | `CYB-003` | `hr@cybernaut.local` | `Cybernaut@2026!` (from `.env`) |
+| Manager | Rohan Kulkarni | `CYB-004` | `manager@cybernaut.local` | `Cybernaut@2026!` (from `.env`) |
+| Employee | Diya Krishnan | `CYB-005` | `employee@cybernaut.local` | `Cybernaut@2026!` (from `.env`) |
+| Intern | Vikram Patel | `INT-101` | `intern@cybernaut.local` | `Cybernaut@2026!` (from `.env`) |
 
 ### 5. Build & Run
 ```bash
