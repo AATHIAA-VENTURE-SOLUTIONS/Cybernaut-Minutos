@@ -1,0 +1,163 @@
+import {
+  ALL_PERMISSIONS,
+  DEFAULT_ROLE_PERMISSIONS,
+  ROLE_CODES,
+  ROLE_DISPLAY_NAMES,
+} from '@cybernaut/shared';
+import { hashPassword } from './utils/crypto.js';
+import { prisma } from './utils/prisma.js';
+
+async function bootstrap() {
+  console.log('[bootstrap] Ensuring RBAC roles and permissions...');
+
+  const permissionMap = new Map<string, string>();
+  for (const code of ALL_PERMISSIONS) {
+    const moduleName = code.split(':')[0] || 'general';
+    const perm = await prisma.permission.upsert({
+      where: { code },
+      update: { module: moduleName },
+      create: {
+        code,
+        module: moduleName,
+        description: `Permission for ${code}`,
+      },
+    });
+    permissionMap.set(code, perm.id);
+  }
+
+  const roleMap = new Map<string, string>();
+  for (const roleCode of ROLE_CODES) {
+    const role = await prisma.role.upsert({
+      where: { code: roleCode },
+      update: { name: ROLE_DISPLAY_NAMES[roleCode] },
+      create: {
+        code: roleCode,
+        name: ROLE_DISPLAY_NAMES[roleCode],
+        description: `${ROLE_DISPLAY_NAMES[roleCode]} system role`,
+        isSystem: true,
+      },
+    });
+    roleMap.set(roleCode, role.id);
+
+    const existingCount = await prisma.rolePermission.count({ where: { roleId: role.id } });
+    if (existingCount === 0) {
+      for (const permCode of DEFAULT_ROLE_PERMISSIONS[roleCode]) {
+        const permId = permissionMap.get(permCode);
+        if (!permId) continue;
+        await prisma.rolePermission.upsert({
+          where: { roleId_permissionId: { roleId: role.id, permissionId: permId } },
+          update: {},
+          create: { roleId: role.id, permissionId: permId },
+        });
+      }
+    }
+  }
+
+  const orgName = process.env.BOOTSTRAP_ORG_NAME || process.env.SEED_ORG_NAME || 'Cybernaut Technologies';
+  const orgSlug = process.env.BOOTSTRAP_ORG_SLUG || process.env.SEED_ORG_SLUG || 'cybernaut-tech';
+
+  const org = await prisma.organization.upsert({
+    where: { slug: orgSlug },
+    update: {},
+    create: {
+      name: orgName,
+      slug: orgSlug,
+      timezone: 'UTC',
+      isActive: true,
+    },
+  });
+
+  const defaultSettings = [
+    {
+      key: 'enable_employee_salary_slips',
+      value: true,
+      description: 'Allow employees to view and download their own salary slips.',
+    },
+    {
+      key: 'enable_intern_learning_resources',
+      value: true,
+      description: 'Show learning resources module to interns and managers.',
+    },
+    {
+      key: 'require_mfa_for_super_admin',
+      value: false,
+      description: 'Require TOTP MFA verification for Super Administrator accounts.',
+    },
+  ];
+  for (const s of defaultSettings) {
+    await prisma.systemSetting.upsert({
+      where: { organizationId_key: { organizationId: org.id, key: s.key } },
+      update: {},
+      create: {
+        organizationId: org.id,
+        key: s.key,
+        value: s.value,
+        description: s.description,
+      },
+    });
+  }
+
+  // Bootstrap initial Super Administrator if configured via environment variables
+  const adminEmail = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+  if (adminEmail && adminPassword) {
+    if (adminPassword.length < 8) {
+      throw new Error('BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.');
+    }
+    const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+    if (!existingAdmin) {
+      const passwordHash = await hashPassword(adminPassword);
+      const superAdminRoleId = roleMap.get('SUPER_ADMIN')!;
+      const created = await prisma.user.create({
+        data: {
+          organizationId: org.id,
+          email: adminEmail,
+          fullName: process.env.BOOTSTRAP_ADMIN_NAME || 'Platform Super Administrator',
+          passwordHash,
+          status: 'ACTIVE',
+          userRoles: { create: [{ roleId: superAdminRoleId }] },
+          notificationPreferences: { create: {} },
+          employee: {
+            create: {
+              organizationId: org.id,
+              employeeCode: 'CYB-001',
+              employmentType: 'FULL_TIME',
+              employmentStatus: 'ACTIVE',
+              onboardingStatus: 'COMPLETED',
+              profile: { create: {} },
+            },
+          },
+        },
+      });
+      await prisma.auditLog.create({
+        data: {
+          organizationId: org.id,
+          actorUserId: created.id,
+          action: 'BOOTSTRAP_SUPER_ADMIN_CREATED',
+          targetType: 'User',
+          targetId: created.id,
+          metadata: { email: adminEmail },
+        },
+      });
+      console.log(`[bootstrap] Created initial Super Administrator account: ${adminEmail}`);
+    }
+  } else {
+    const userCount = await prisma.user.count();
+    if (userCount === 0) {
+      console.warn(
+        '[bootstrap] Warning: 0 users exist. Set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD to create an initial Super Administrator.',
+      );
+    }
+  }
+
+  console.log('[bootstrap] Completed.');
+}
+
+bootstrap()
+  .catch((err) => {
+    console.error('[bootstrap] Failed:', err);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

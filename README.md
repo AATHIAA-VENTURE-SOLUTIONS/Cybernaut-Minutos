@@ -64,6 +64,9 @@ For hot-reloading development (API on `3369` + Vite dev server on `5173` proxyin
 npm run dev
 ```
 
+## Deploy to Render
+The repository includes [`render.yaml`](render.yaml) for one-click Blueprint deployment (Render PostgreSQL + unified Node.js Web Service running `npm run build:render` and `npm run start:render`). See [Render Deployment Guide](docs/deployment/render.md) for step-by-step instructions.
+
 ## Verification Commands
 ```bash
 npm run lint
@@ -73,6 +76,7 @@ npm run build
 ```
 
 ## Documentation
+- [Render Deployment Guide](docs/deployment/render.md) (`render.yaml` Blueprint)
 - [Architecture Overview](docs/architecture/overview.md)
 - [ADR-001: Stack & Security Decisions](docs/decisions/ADR-001-stack-and-security.md)
 - [API Endpoint Reference](docs/api/endpoints.md)

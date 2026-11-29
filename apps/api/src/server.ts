@@ -69,8 +69,8 @@ io.on('connection', (socket) => {
 
 attachSocketServer(io);
 
-server.listen(env.PORT, () => {
-  console.log(`[api] Cybernaut Minutos listening on http://localhost:${env.PORT}`);
+server.listen(env.PORT, '0.0.0.0', () => {
+  console.log(`[api] Cybernaut Minutos listening on port ${env.PORT} (http://localhost:${env.PORT})`);
 });
 
 async function shutdown() {

@@ -21,6 +21,7 @@ const envSchema = z.object({
   APP_NAME: z.string().default('Cybernaut Minutos'),
   APP_ORIGIN: z.string().default('http://localhost:3369'),
   CORS_ORIGINS: z.string().default('http://localhost:3369,http://localhost:5173'),
+  RENDER_EXTERNAL_URL: z.string().optional(),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
@@ -28,8 +29,7 @@ const envSchema = z.object({
   MFA_ENCRYPTION_KEY: z.string().min(32),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
-    .optional()
-    .transform((v) => v === 'true'),
+    .optional(),
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(5).max(120).default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
@@ -48,13 +48,21 @@ if (!parsed.success) {
 }
 
 const raw = parsed.data;
+const isProduction = raw.NODE_ENV === 'production';
+
+const corsSet = new Set(
+  raw.CORS_ORIGINS.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+);
+if (raw.APP_ORIGIN) corsSet.add(raw.APP_ORIGIN.trim());
+if (raw.RENDER_EXTERNAL_URL) corsSet.add(raw.RENDER_EXTERNAL_URL.trim());
 
 export const env = {
   ...raw,
-  isProduction: raw.NODE_ENV === 'production',
-  corsOrigins: raw.CORS_ORIGINS.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
+  isProduction,
+  COOKIE_SECURE: raw.COOKIE_SECURE ? raw.COOKIE_SECURE === 'true' : isProduction,
+  corsOrigins: Array.from(corsSet),
   resolvedStoragePath: path.isAbsolute(raw.LOCAL_STORAGE_PATH)
     ? raw.LOCAL_STORAGE_PATH
     : path.resolve(
