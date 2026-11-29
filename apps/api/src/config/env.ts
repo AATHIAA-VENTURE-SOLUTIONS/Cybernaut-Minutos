@@ -30,6 +30,11 @@ if (masterSecret && masterSecret.length >= 32) {
   rawEnvInput.MFA_ENCRYPTION_KEY ||= deriveSubKey(masterSecret, 'mfa-encryption');
 }
 
+const optionalSecret = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.string().min(32).optional(),
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3369),
@@ -38,13 +43,11 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3369,http://localhost:5173'),
   RENDER_EXTERNAL_URL: z.string().optional(),
   DATABASE_URL: z.string().min(1),
-  JWT_ACCESS_SECRET: z.string().min(32),
-  JWT_REFRESH_SECRET: z.string().min(32),
-  FILE_SIGNING_SECRET: z.string().min(32),
-  MFA_ENCRYPTION_KEY: z.string().min(32),
-  COOKIE_SECURE: z
-    .enum(['true', 'false'])
-    .optional(),
+  JWT_ACCESS_SECRET: optionalSecret,
+  JWT_REFRESH_SECRET: optionalSecret,
+  FILE_SIGNING_SECRET: optionalSecret,
+  MFA_ENCRYPTION_KEY: optionalSecret,
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(5).max(120).default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
@@ -58,11 +61,12 @@ const envSchema = z.object({
 
 const parsed = envSchema.safeParse(rawEnvInput);
 if (!parsed.success) {
-  console.error('[config] Invalid environment configuration:', parsed.error.flatten().fieldErrors);
-  console.error(
-    '[config] On Render: deploy via "New + -> Blueprint" (render.yaml), or add DATABASE_URL and JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, FILE_SIGNING_SECRET, MFA_ENCRYPTION_KEY (or APP_SECRET >= 32 chars) in Render Environment.',
+  const fieldErrors = parsed.error.flatten().fieldErrors;
+  const badKeys = Object.keys(fieldErrors).join(', ');
+  console.error('[config] Invalid environment configuration:', fieldErrors);
+  throw new Error(
+    `Invalid environment variables (${badKeys || 'unknown'}). Check .env or Render Environment settings.`,
   );
-  throw new Error('Invalid environment variables. Check .env or Render Environment settings.');
 }
 
 const raw = parsed.data;
@@ -78,6 +82,10 @@ if (raw.RENDER_EXTERNAL_URL) corsSet.add(raw.RENDER_EXTERNAL_URL.trim());
 
 export const env = {
   ...raw,
+  JWT_ACCESS_SECRET: raw.JWT_ACCESS_SECRET || '',
+  JWT_REFRESH_SECRET: raw.JWT_REFRESH_SECRET || '',
+  FILE_SIGNING_SECRET: raw.FILE_SIGNING_SECRET || '',
+  MFA_ENCRYPTION_KEY: raw.MFA_ENCRYPTION_KEY || '',
   isProduction,
   COOKIE_SECURE: raw.COOKIE_SECURE ? raw.COOKIE_SECURE === 'true' : isProduction,
   corsOrigins: Array.from(corsSet),
@@ -90,3 +98,10 @@ export const env = {
         raw.LOCAL_STORAGE_PATH,
       ),
 };
+
+export function assertSecretReady(value: string, name: string): string {
+  if (!value || value.length < 32) {
+    throw new Error(`Cryptographic secret "${name}" is not initialized.`);
+  }
+  return value;
+}

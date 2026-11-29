@@ -33,7 +33,6 @@
     "embedded-postgres": "^16.16.0-beta.19",
     "eslint": "^9.39.1",
     "playwright": "^1.57.0",
-    "prisma": "^6.19.3",
     "supertest": "^7.1.4",
     "@types/supertest": "^6.0.3",
     "tsx": "^4.21.0",
@@ -42,6 +41,7 @@
     "vitest": "^4.0.14"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3"
+    "@prisma/client": "^6.19.3",
+    "prisma": "^6.19.3"
   }
 }

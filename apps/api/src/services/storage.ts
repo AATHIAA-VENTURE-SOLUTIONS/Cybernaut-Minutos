@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import { assertSecretReady, env } from '../config/env.js';
 import { forbidden } from '../utils/errors.js';
 
 export interface StoredFileMeta {
@@ -105,14 +105,14 @@ export function createShortLivedDownloadToken(
   payload: SignedDownloadPayload,
   expiresInSeconds = 90,
 ): string {
-  return jwt.sign(payload, env.FILE_SIGNING_SECRET, {
+  return jwt.sign(payload, assertSecretReady(env.FILE_SIGNING_SECRET, 'FILE_SIGNING_SECRET'), {
     expiresIn: expiresInSeconds,
     issuer: 'cybernaut-minutos-files',
   });
 }
 
 export function verifyShortLivedDownloadToken(token: string): SignedDownloadPayload {
-  return jwt.verify(token, env.FILE_SIGNING_SECRET, {
+  return jwt.verify(token, assertSecretReady(env.FILE_SIGNING_SECRET, 'FILE_SIGNING_SECRET'), {
     issuer: 'cybernaut-minutos-files',
   }) as SignedDownloadPayload;
 }

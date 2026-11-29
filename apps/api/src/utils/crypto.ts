@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
-import { env } from '../config/env.js';
+import { assertSecretReady, env } from '../config/env.js';
 
 export async function hashPassword(plain: string): Promise<string> {
   return argon2.hash(plain, { type: argon2.argon2id });
@@ -23,7 +23,10 @@ export function generateOpaqueToken(bytes = 32): string {
 }
 
 function getEncryptionKey(): Buffer {
-  return crypto.createHash('sha256').update(env.MFA_ENCRYPTION_KEY).digest();
+  return crypto
+    .createHash('sha256')
+    .update(assertSecretReady(env.MFA_ENCRYPTION_KEY, 'MFA_ENCRYPTION_KEY'))
+    .digest();
 }
 
 export function encryptSecret(plaintext: string): string {

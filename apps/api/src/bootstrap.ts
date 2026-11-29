@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -6,10 +9,73 @@ import {
   ROLE_CODES,
   ROLE_DISPLAY_NAMES,
 } from '@cybernaut/shared';
+import { env } from './config/env.js';
 import { hashPassword } from './utils/crypto.js';
 import { prisma } from './utils/prisma.js';
 
+async function ensureSchemaMigrated(): Promise<void> {
+  const existing = await prisma.$queryRaw<Array<{ exists: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = 'roles'
+    ) AS "exists"
+  `;
+  if (existing[0]?.exists) return;
+
+  const schemaPath = fs.existsSync(path.resolve(process.cwd(), 'prisma/schema.prisma'))
+    ? path.resolve(process.cwd(), 'prisma/schema.prisma')
+    : path.resolve(process.cwd(), '../../prisma/schema.prisma');
+
+  console.log('[bootstrap] Applying pending Prisma database migrations...');
+  execSync(`npx prisma migrate deploy --schema="${schemaPath}"`, { stdio: 'inherit' });
+}
+
+async function ensureRuntimeSecrets(): Promise<void> {
+  const keys = [
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'FILE_SIGNING_SECRET',
+    'MFA_ENCRYPTION_KEY',
+  ] as const;
+
+  const missing = keys.filter((k) => !env[k] || env[k].length < 32);
+  if (missing.length === 0) return;
+
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "_runtime_keys" (
+      "key" TEXT PRIMARY KEY,
+      "value" TEXT NOT NULL,
+      "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  for (const keyName of missing) {
+    const generated = crypto.randomBytes(32).toString('hex');
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "_runtime_keys" ("key", "value") VALUES ($1, $2) ON CONFLICT ("key") DO NOTHING`,
+      keyName,
+      generated,
+    );
+    const rows = await prisma.$queryRawUnsafe<Array<{ value: string }>>(
+      `SELECT "value" FROM "_runtime_keys" WHERE "key" = $1 LIMIT 1`,
+      keyName,
+    );
+    const persisted = rows[0]?.value;
+    if (!persisted || persisted.length < 32) {
+      throw new Error(`Failed to provision runtime key "${keyName}".`);
+    }
+    env[keyName] = persisted;
+  }
+
+  console.warn(
+    `[bootstrap] Auto-provisioned persistent runtime key(s) in PostgreSQL for: ${missing.join(', ')}. Configure explicit secret env vars for dedicated key management.`,
+  );
+}
+
 export async function ensureBootstrapped(): Promise<void> {
+  await ensureSchemaMigrated();
+  await ensureRuntimeSecrets();
+
   console.log('[bootstrap] Ensuring RBAC roles and permissions...');
 
   const permissionMap = new Map<string, string>();

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { PermissionCode, RoleCode } from '@cybernaut/shared';
-import { env } from '../config/env.js';
+import { assertSecretReady, env } from '../config/env.js';
 import { prisma } from '../utils/prisma.js';
 import { forbidden, unauthorized } from '../utils/errors.js';
 
@@ -36,14 +36,14 @@ declare module 'express-serve-static-core' {
 }
 
 export function signAccessToken(claims: Omit<AccessTokenClaims, 'type'>): string {
-  return jwt.sign({ ...claims, type: 'access' }, env.JWT_ACCESS_SECRET, {
+  return jwt.sign({ ...claims, type: 'access' }, assertSecretReady(env.JWT_ACCESS_SECRET, 'JWT_ACCESS_SECRET'), {
     expiresIn: `${env.ACCESS_TOKEN_TTL_MINUTES}m`,
     issuer: 'cybernaut-minutos',
   });
 }
 
 export function verifyAccessToken(token: string): AccessTokenClaims {
-  const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+  const payload = jwt.verify(token, assertSecretReady(env.JWT_ACCESS_SECRET, 'JWT_ACCESS_SECRET'), {
     issuer: 'cybernaut-minutos',
   }) as AccessTokenClaims;
   if (payload.type !== 'access' || !payload.sub || !payload.sid) {
